@@ -7,6 +7,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ---
 
+## [1.0.395] - 2026-11-28
+### Changed
+- keep pnpm's home, store and cache inside the checkout (HOL-171)
+- install with pnpm 10 into a checkout-local store (HOL-171)
+- pnpm 12 fails to open its store operation lock inside the check sandbox.
+- run the pinned pnpm install through npx (HOL-171)
+- Drove's setup guard recognises this form as a project install.
+- link keg-only psql into the check path (HOL-171)
+- Temporary: main's verify:schema still needs a host psql.
+- merge: chore(drove): link keg-only psql into the check path (HOL-171, goal HOL-169)
+### Fixed
+- run schema-verify migrations inside the container (HOL-171)
+- Removes the need for a host psql; waits for the database over TCP first.
+
 ## [1.0.394] - 2026-11-17
 ### Changed
 - declare the merge checks (HOL-166)
