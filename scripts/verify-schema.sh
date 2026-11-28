@@ -102,12 +102,21 @@ echo "building a database from the migrations alone…"
 $DOCKER run -d --name "$CONTAINER" \
   -e POSTGRES_USER=a2a_app -e POSTGRES_PASSWORD=verify -e POSTGRES_DB=a2a \
   -p "$PORT:5432" postgres:17.11-alpine >/dev/null
+# Over TCP, not the unix socket: while initdb runs, the entrypoint's temporary
+# server answers on the socket and then shuts down. Only the real server listens
+# on TCP, and migrate.sh in container mode connects by socket, so wait here.
+ready() { $DOCKER exec "$CONTAINER" psql -h 127.0.0.1 -U a2a_app -d a2a -c 'select 1' >/dev/null 2>&1; }
 for _ in $(seq 1 40); do
-  $DOCKER exec "$CONTAINER" pg_isready -U a2a_app -d a2a >/dev/null 2>&1 && break
+  ready && break
   sleep 2
 done
+if ! ready; then
+  echo "verify-schema: the throwaway database never accepted connections" >&2
+  exit 1
+fi
 
-DATABASE_URL="postgresql://a2a_app:verify@localhost:$PORT/a2a" ./scripts/migrate.sh >/dev/null
+# Inside the container, so this needs no psql on the host.
+HOLLOWAY_DB_CONTAINER="$CONTAINER" HOLLOWAY_DB_USER=a2a_app HOLLOWAY_DB_NAME=a2a ./scripts/migrate.sh >/dev/null
 FROM_MIGRATIONS="$(mktemp)"
 printf '%s' "$SHAPE" | $DOCKER exec -i "$CONTAINER" psql -U a2a_app -d a2a -t -A -P pager=off | sort -u > "$FROM_MIGRATIONS"
 echo "  $(wc -l < "$FROM_MIGRATIONS") schema objects"
