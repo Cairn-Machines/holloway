@@ -1,4 +1,12 @@
 {
+  "env": {
+    "vars": {
+      "HOME": ".pnpm-store/home",
+      "pnpm_config_store_dir": ".pnpm-store",
+      "pnpm_config_cache_dir": ".pnpm-store/cache",
+      "pnpm_config_state_dir": ".pnpm-store/state"
+    }
+  },
   "setup": [
     "pnpm install --frozen-lockfile"
   ],
