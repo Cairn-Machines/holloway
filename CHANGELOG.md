@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ---
 
+## [1.0.396] - 2026-12-11
+### Changed
+- Deploy on the org pool and stop pulling into the shared checkout (CVN-330)
+- Fetch and switch to the exact sha instead of git pull; rebase and retry the version-bump push instead of leaving a local commit behind.
+- Merge pull request #37 from Cairn-Machines/pool-deploy-cvn-330
+- Deploy on the org pool, no git pull into the shared checkout (CVN-330)
+
 ## [1.0.395] - 2026-11-28
 ### Changed
 - keep pnpm's home, store and cache inside the checkout (HOL-171)
