@@ -151,7 +151,7 @@ specifically:
 Pushes to `main` trigger a GitHub Actions workflow (`.github/workflows/deploy.yml`) with two stages:
 
 1. **Lint + Build gate** — runs ESLint, `next build`, and worker-image builds before any deployment. Failures block deploy and notify Discord.
-2. **Deploy** — runs `scripts/ci-deploy.sh` on the self-hosted runner, then notifies Discord with the version.
+2. **Deploy** — runs `scripts/ci-deploy.sh` on the `cm-pool` runner of the `public-deploy` group (checkout moved to the exact commit, never pulled), then notifies Discord with the version.
 
 Skip CI with `[skip ci]` in the commit message.
 

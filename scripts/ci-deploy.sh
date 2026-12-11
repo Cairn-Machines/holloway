@@ -21,8 +21,11 @@ with open('.env', 'r', encoding='utf-8') as f:
 PY
 }
 
-# Pull latest
-git pull origin main 2>&1
+# Learn where main is. Nothing is merged into this checkout: it is moved to the
+# exact commit the run owns (below), so it cannot diverge from origin. A `git
+# pull` here used to leave a local version-bump commit behind whenever its push
+# lost a race with a merge, and every later pull then failed (CVN-330).
+git fetch --prune origin main >&2
 
 # Deploy the commit that triggered this run, or stand down.
 #
@@ -67,7 +70,7 @@ trap finish EXIT
 
 EXPECTED_SHA="${1:-}"
 if [[ -n "$EXPECTED_SHA" ]]; then
-  HEAD_SHA="$(git rev-parse HEAD)"
+  HEAD_SHA="$(git rev-parse refs/remotes/origin/main)"
   if [[ "$HEAD_SHA" != "$EXPECTED_SHA" ]]; then
     echo "Superseded: this run is for ${EXPECTED_SHA:0:7}, but main is now at ${HEAD_SHA:0:7}." >&2
     echo "The run that owns ${HEAD_SHA:0:7} will deploy both. Standing down." >&2
@@ -75,6 +78,7 @@ if [[ -n "$EXPECTED_SHA" ]]; then
     exit 0
   fi
 fi
+git switch -q -C main "${EXPECTED_SHA:-refs/remotes/origin/main}" >&2
 
 # Apply any migration the running database has not seen.
 #
@@ -307,11 +311,27 @@ docker compose -f docker-compose.yml up -d --no-deps webhook-worker invitation-s
 # version had shipped while production still served the previous one. The next
 # run then bumped from the phantom, so that version was never built at all: it
 # existed in the changelog and in git history and nowhere else.
-git add package.json CHANGELOG.md
-git diff --cached --quiet || {
-  git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
-  git push origin main
+#
+# The push races merges (a deploy takes minutes). A rejected push rebases the
+# bump onto the new main and tries again; it used to fail and leave the commit
+# behind, and the next pull diverged for good. The tag below marks the commit
+# that was built, whatever the rebase does to the one on main.
+push_bump() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    git push origin HEAD:main >&2 && return 0
+    echo "bump push rejected (attempt $attempt): main moved during the deploy; rebasing the bump onto it" >&2
+    git fetch --prune origin main >&2
+    git rebase refs/remotes/origin/main >&2 || { git rebase --abort >&2 || true; return 1; }
+  done
+  return 1
 }
+git add package.json CHANGELOG.md
+if ! git diff --cached --quiet; then
+  git commit -m "chore: bump version to $NEW_VERSION [skip ci]" >&2
+  BUILT_SHA="$(git rev-parse HEAD)"
+  push_bump || { echo "FAIL: v$NEW_VERSION is live but its version bump could not be pushed to main" >&2; exit 1; }
+fi
 PUBLISHED="yes"
 
 # A tag, so a version is something you can check out.
@@ -323,7 +343,7 @@ PUBLISHED="yes"
 if git rev-parse -q --verify "refs/tags/v$NEW_VERSION" >/dev/null; then
   echo "tag v$NEW_VERSION already exists; leaving it alone" >&2
 else
-  git tag -a "v$NEW_VERSION" -m "v$NEW_VERSION" && git push origin "v$NEW_VERSION" >&2 2>&1 || {
+  git tag -a "v$NEW_VERSION" -m "v$NEW_VERSION" "${BUILT_SHA:-HEAD}" && git push origin "v$NEW_VERSION" >&2 2>&1 || {
     # A tag that fails to push must not fail a deploy that already succeeded.
     echo "WARN: could not push tag v$NEW_VERSION" >&2
   }

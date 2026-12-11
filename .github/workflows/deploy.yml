@@ -24,16 +24,33 @@ env:
 
 jobs:
   lint-and-build:
-    runs-on: self-hosted
+    runs-on: cm-pool
     # 20 cancelled run 38256228945 (2026-10-12, load ~5): test 4m24, lint 1m38, build 2m44, verify 2m25 + 3m15 (verify since moved to local merge checks), worker images 4m47+.
     timeout-minutes: 45
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
 
     steps:
-      - name: Pull latest
+      # The exact commit under test, not whatever main is by now: a `git pull`
+      # into this shared checkout merges, and it diverged for good on 2026-11-28
+      # when a version-bump push lost a race with a merge (CVN-330). Refuse a
+      # dirty tree rather than discard it, and say what a move drops.
+      - name: Check out the commit under test
         run: |
+          set -euo pipefail
           cd /root/projects/a2a-comms
-          git pull origin main
+          git fetch --prune origin main
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo "::error::the deploy checkout has uncommitted changes; refusing to discard them"
+            git status --short --untracked-files=no
+            exit 1
+          fi
+          lost="$(git log --oneline "$GITHUB_SHA"..HEAD 2>/dev/null || true)"
+          if [ -n "$lost" ]; then
+            echo "::warning::local-only commits are left behind (kept in the reflog):"
+            echo "$lost"
+          fi
+          git switch -q -C main "$GITHUB_SHA"
+          git log -1 --format='deploying %h %s'
 
       - name: Clean .next cache
         run: |
@@ -99,7 +116,7 @@ jobs:
 
   deploy:
     needs: lint-and-build
-    runs-on: self-hosted
+    runs-on: cm-pool
     # Deploys run 5-7 minutes. This was 10, and on 2026-09-20 one took exactly
     # ten and was cancelled — AFTER migrate.sh had run, the container was live
     # and Traefik had switched. The version shipped, the tag pushed, and the
@@ -211,7 +228,7 @@ jobs:
 
   notify-ci-failure:
     needs: lint-and-build
-    runs-on: self-hosted
+    runs-on: cm-pool
     if: failure()
     steps:
       - name: Notify Discord (CI failure)
