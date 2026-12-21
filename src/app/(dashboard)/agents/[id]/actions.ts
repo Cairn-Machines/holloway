@@ -8,6 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { auditLog } from '@/lib/api-helpers';
 import { updateAgentLifecycle, AgentLifecycleError, type AgentLifecycleUpdateInput } from '@/lib/agent-lifecycle';
 import { isAgentTrustTier } from '@/lib/trust-tiers';
+import { trustEditRights } from '@/lib/agent-trust-rights';
 
 export interface RotateKeyResult {
   success: boolean;
@@ -178,7 +179,7 @@ export async function rotateAgentKey(agentId: string): Promise<RotateKeyResult> 
  */
 type AgentEditResult = { success: boolean; error?: string };
 
-async function requireAgentEditor(agentId: string) {
+async function requireAgentEditor(agentId: string, { tier = false }: { tier?: boolean } = {}) {
   const user = await getAuthUser();
   if (!user) throw new Error('Not authenticated');
 
@@ -191,9 +192,14 @@ async function requireAgentEditor(agentId: string) {
 
   if (error || !agent) throw new Error('Agent not found');
 
-  // Same predicate as agents/[id]/page.tsx computes for `canEdit`. An agent's
-  // tier is a judgement made ABOUT it, so it is never self-service.
-  if (!user.isSuperAdmin && agent.owner_user_id !== user.id) {
+  // Same rule as agents/[id]/page.tsx uses to render the controls. An agent's
+  // tier is a judgement made ABOUT it, so it is never self-service, not even
+  // for the agent's owner.
+  const rights = trustEditRights(user, agent);
+  if (tier && !rights.tier) {
+    throw new Error('Only a super admin can change an agent trust tier');
+  }
+  if (!rights.policy) {
     throw new Error('Only the agent owner or a super admin can change this');
   }
 
@@ -210,7 +216,7 @@ export async function updateAgentTrustControls(
   input: { trust_tier: string; trust_notes: string | null }
 ): Promise<AgentEditResult> {
   try {
-    const { user } = await requireAgentEditor(agentId);
+    const { user } = await requireAgentEditor(agentId, { tier: true });
 
     if (!isAgentTrustTier(input.trust_tier)) {
       return { success: false, error: 'Invalid trust tier. Must be one of: internal, partner, external' };
