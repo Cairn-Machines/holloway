@@ -86,7 +86,7 @@ export default function TrustControls({
         </div>
         {!canEdit && (
           <span className="pill pill--ghost">
-            View only, owner/admin can edit
+            View only, super admin can edit
           </span>
         )}
       </div>
