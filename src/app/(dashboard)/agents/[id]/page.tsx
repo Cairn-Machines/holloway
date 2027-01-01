@@ -25,6 +25,7 @@ import {
 } from '@/lib/trust-tiers';
 import { dotClassForTone } from '@/lib/status-tone';
 import { normalizeAgentTrustPolicy } from '@/lib/agent-trust-policy';
+import { trustEditRights } from '@/lib/agent-trust-rights';
 import { KeyRound } from 'lucide-react';
 import styles from './agent-detail.module.css';
 
@@ -80,7 +81,7 @@ export default async function AgentDetailPage({
   const now = new Date();
   const twoHoursFromNow = new Date(now.getTime() + 2 * 60 * 60 * 1000);
   const trustTier = normalizeAgentTrustTier(agentData.trust_tier);
-  const canEditTrust = user.isSuperAdmin || agentData.owner_user_id === user.id;
+  const trustRights = trustEditRights(user, agentData);
   const trustPolicy = normalizeAgentTrustPolicy(agentData.trust_policy);
 
   return (
@@ -318,13 +319,13 @@ export default async function AgentDetailPage({
             agentId={agentData.id}
             initialTier={trustTier}
             initialNotes={agentData.trust_notes || null}
-            canEdit={canEditTrust}
+            canEdit={trustRights.tier}
           />
           <TrustPolicyControls
             agentId={agentData.id}
             initialTier={trustTier}
             initialPolicy={trustPolicy}
-            canEdit={canEditTrust}
+            canEdit={trustRights.policy}
           />
         </div>
 
