@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ---
 
+## [1.0.398] - 2027-01-01
+### Changed
+- Merge remote-tracking branch 'origin/main' into review-38
+- Merge pull request #38 from Cairn-Machines/fix/security-trust-tier-admin-only
+- fix: only a super admin can change an agent's trust tier from the dashboard
+### Fixed
+- only a super admin can change an agent's trust tier from the dashboard
+- The dashboard's updateAgentTrustControls server action admitted the agent's owner as well as a super admin, so an owner could raise their own agent from external to internal and unlock internal-only flows (task handoff contracts, webhook management). The API already refuses this change to the agent itself and its error tells the caller a super admin sets the tier; the dashboard path now holds the same rule. The trust policy stays editable by the owner.
+- The rule lives in src/lib/agent-trust-rights.ts, used by both the action and the page that decides which controls to render, with unit tests (COS-2611).
+### Docs
+- say that only a super admin edits the trust tier and its notes
+
 ## [1.0.397] - 2026-12-21
 ### Changed
 - pull-request jobs run on cm-ci, deploys on cm-deploy (COS-2624) (#39)
