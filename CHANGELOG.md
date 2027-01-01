@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ---
 
+## [1.0.397] - 2026-12-21
+### Changed
+- pull-request jobs run on cm-ci, deploys on cm-deploy (COS-2624) (#39)
+- CI, plan and notify jobs move to cm-ci: one fresh VM per job on mini-hq, with no secret and no route to production, deleted after the job. Deploy jobs move to cm-deploy, clawdius's one runner, which only the listed deploy workflows on their deploy branch may use. The shared pool cm-pool retires once every repository has switched.
+
 ## [1.0.396] - 2026-12-11
 ### Changed
 - Deploy on the org pool and stop pulling into the shared checkout (CVN-330)
